@@ -20,11 +20,20 @@ codesign --force --sign - --entitlements Support/Widget.entitlements "$WIDGET"
 codesign --force --sign - "$APP"
 echo "Built $APP"
 
-if [ "${1:-}" = "install" ]; then
+case "${1:-}" in
+install)
     pkill -x GlassNotes || true
     pkill -x GlassNotesWidget || true
     rm -rf /Applications/GlassNotes.app
     cp -R "$APP" /Applications/
     open /Applications/GlassNotes.app
     echo "Installed to /Applications/GlassNotes.app"
-fi
+    ;;
+dist)
+    mkdir -p "build/GlassNotes"
+    cp -R "$APP" "build/GlassNotes/"
+    cp INSTALL.txt "build/GlassNotes/How to install.txt"
+    ditto -c -k --keepParent "build/GlassNotes" build/GlassNotes.zip
+    echo "Packed build/GlassNotes.zip"
+    ;;
+esac

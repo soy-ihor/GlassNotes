@@ -18,10 +18,12 @@ Requires macOS 26 or later on Apple Silicon.
 
 ## Install
 
-Build it yourself. You need the Xcode Command Line Tools (`xcode-select --install`), not full Xcode.
+Download `GlassNotes.zip` from [Releases](../../releases), unzip it and move `GlassNotes.app` to Applications.
+
+The app is not notarized by Apple, so macOS blocks it on first launch. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
 
 ```bash
-bash build.sh install    # build, copy to /Applications and launch
+xattr -dr com.apple.quarantine /Applications/GlassNotes.app
 ```
 
 Then right-click the desktop → **Edit Widgets**, search for **Glass Notes** and drag a widget out.
@@ -49,6 +51,20 @@ Notes live in `~/Library/Application Support/GlassNotes/notes.json`. The widget 
 Each widget instance can't have its own settings without App Intents metadata, which only Xcode generates. So the app ships three widget kinds, and each remembers its own note.
 
 The panel is a non-activating `NSPanel` with SwiftUI and `glassEffect`. The editor is an `NSTextView` that hides the `- ` / `+ ` markers and draws the circles in their place, so the file stays plain text. The app icon is drawn by `Tools/make-icon.swift` during the build.
+
+## Build from source
+
+Needs the Xcode Command Line Tools (`xcode-select --install`), not full Xcode.
+
+```bash
+bash build.sh            # build/GlassNotes.app
+bash build.sh install    # build, copy to /Applications and launch
+bash build.sh dist       # build/GlassNotes.zip to share
+```
+
+## Why isn't it notarized?
+
+Notarization needs a paid Apple Developer account, and Glass Notes is a free hobby project, so the release is only ad-hoc signed. If you'd rather not trust a downloaded binary, read the code (about 1,200 lines of Swift, no dependencies) and build it yourself: an app you build on your own Mac opens without any warning. The SHA-256 of the release zip is in the release notes.
 
 ## License
 

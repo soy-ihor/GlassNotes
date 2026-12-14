@@ -18,7 +18,15 @@
 
 ## Встановлення
 
-Збери сам. Потрібні Xcode Command Line Tools (`xcode-select --install`), повний Xcode не потрібен.
+Завантаж `GlassNotes.zip` з [Releases](../../releases), розпакуй і перетягни `GlassNotes.app` у Applications.
+
+Програма не нотаризована Apple, тому macOS блокує перший запуск. Відкрий **System Settings → Privacy & Security** і натисни **Open Anyway**, або виконай:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/GlassNotes.app
+```
+
+Або збери сам: потрібні Xcode Command Line Tools (`xcode-select --install`), повний Xcode не потрібен.
 
 ```bash
 bash build.sh install    # зібрати, скопіювати в /Applications і запустити
