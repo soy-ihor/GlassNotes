@@ -6,10 +6,9 @@ struct NoteLinesView: View {
     let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: size * 0.5) {
+        TopFittingStack(spacing: size * 0.5, minRowHeight: size * 1.25) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 row(line)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(.system(size: size))
@@ -26,10 +25,11 @@ struct NoteLinesView: View {
                 Text(text)
                     .strikethrough(done)
                     .foregroundStyle(done ? .secondary : .primary)
-                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .text(let text):
             Text(text)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .gap:
             Color.clear.frame(height: size * 0.2)
         }
@@ -44,6 +44,35 @@ struct NoteLinesView: View {
                 .widgetAccentable()
         } else {
             Circle().strokeBorder(.tertiary, lineWidth: 1.2)
+        }
+    }
+}
+
+struct TopFittingStack: Layout {
+    let spacing: CGFloat
+    let minRowHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 0
+        let ideal = subviews.reduce(0) { total, row in
+            total + row.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        } + spacing * CGFloat(max(subviews.count - 1, 0))
+        return CGSize(width: width, height: min(ideal, proposal.height ?? ideal))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in subviews {
+            let ideal = row.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            let remaining = bounds.maxY - y
+            guard remaining >= min(ideal, minRowHeight) else {
+                row.place(at: CGPoint(x: bounds.minX, y: bounds.maxY + 10_000), proposal: .zero)
+                continue
+            }
+            let height = min(ideal, remaining)
+            row.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                      proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += height + spacing
         }
     }
 }
