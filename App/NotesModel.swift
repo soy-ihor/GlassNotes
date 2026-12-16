@@ -78,6 +78,19 @@ final class NotesModel: ObservableObject {
         refreshWidget()
     }
 
+    func toggleItem(onSlot slot: Int, line: Int) {
+        guard let index = data.noteIndex(forSlot: slot) else { return }
+        var lines = data.notes[index].body.components(separatedBy: .newlines)
+        guard lines.indices.contains(line) else { return }
+        let raw = lines[line]
+        let indent = raw.prefix { $0 == " " || $0 == "\t" }
+        let rest = raw.dropFirst(indent.count)
+        guard let marker = ChecklistMarker.find(in: String(rest)) else { return }
+        lines[line] = indent + (marker.done ? ChecklistMarker.open[0] : ChecklistMarker.done) + rest.dropFirst(marker.length)
+        data.notes[index].body = lines.joined(separator: "\n")
+        refreshWidget()
+    }
+
     func isShown(onSlot slot: Int) -> Bool {
         data.slots.indices.contains(slot) && data.slots[slot] == note.id
     }

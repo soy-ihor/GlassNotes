@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var lastPanelClose = Date.distantPast
     private var scrollMonitor: Any?
     private var swipe = SwipeTracker()
+    private var pendingURLs: [URL]? = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -18,18 +19,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+        let urls = pendingURLs ?? []
+        pendingURLs = nil
+        DispatchQueue.main.async { self.handle(urls) }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        if pendingURLs != nil {
+            pendingURLs?.append(contentsOf: urls)
+        } else {
+            handle(urls)
+        }
+    }
+
+    private func handle(_ urls: [URL]) {
         for url in urls where url.scheme == "glassnotes" {
-            let slot = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first { $0.name == "slot" }?.value.flatMap(Int.init) ?? 0
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            func number(_ name: String) -> Int? { query.first { $0.name == name }?.value.flatMap(Int.init) }
+            let slot = number("slot") ?? 0
             switch url.host() {
             case "next": model.moveSlot(slot, by: 1)
             case "previous": model.moveSlot(slot, by: -1)
+            case "toggle": model.toggleItem(onSlot: slot, line: number("line") ?? -1)
             default:
                 model.openSlot(slot)
-                showPanel()
+                showPanel(near: NSEvent.mouseLocation)
             }
         }
     }
@@ -50,8 +64,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func showPanel() {
+    private func showPanel(near point: NSPoint? = nil) {
         if let panel {
+            placePanel(near: point)
             panel.makeKeyAndOrderFront(nil)
             return
         }
@@ -68,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView = NSHostingView(rootView: NotesView(model: model))
         panel.onCommand = { [weak self] command in self?.perform(command) }
         self.panel = panel
-        placePanel()
+        placePanel(near: point)
         panel.makeKeyAndOrderFront(nil)
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self, event.window === self.panel, !self.model.showingList else { return event }
@@ -78,16 +93,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func placePanel() {
+    private func placePanel(near point: NSPoint?) {
         let insets = NotesView.glassInsets
         let size = NSSize(width: NotesView.size.width + insets.left + insets.right,
                           height: NotesView.size.height + insets.top + insets.bottom)
-        guard let panel, let anchor = statusItem.button?.window?.frame,
-              let screen = statusItem.button?.window?.screen ?? NSScreen.main else { return }
+        guard let panel else { return }
+        let icon = statusItem.button?.window.flatMap { window in
+            window.screen.map { (frame: window.frame, screen: $0) }
+        }
+        let anchor: NSRect
+        let screen: NSScreen
+        if let point, let pointScreen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) }) {
+            anchor = NSRect(x: point.x, y: point.y + 6, width: 0, height: 0)
+            screen = pointScreen
+        } else if let icon, icon.frame.height > 0 {
+            anchor = icon.frame
+            screen = icon.screen
+        } else if let main = NSScreen.main {
+            anchor = NSRect(x: main.visibleFrame.maxX - size.width / 2, y: main.visibleFrame.maxY + 6, width: 0, height: 0)
+            screen = main
+        } else {
+            return
+        }
         let visible = screen.visibleFrame
         let x = min(max(anchor.midX - size.width / 2, visible.minX - insets.left + 8),
                     visible.maxX - size.width + insets.right - 8)
-        let top = anchor.minY - 6 + insets.top
+        let top = min(max(anchor.minY - 6 + insets.top, visible.minY + size.height - insets.bottom + 8),
+                      visible.maxY + insets.top)
         panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
     }
 
