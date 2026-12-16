@@ -56,7 +56,9 @@ struct NotesWidgetView: View {
             if data.showHeader, !note.title.isEmpty {
                 header(note, size: size)
             }
-            NoteLinesView(lines: note.lines, size: size, tint: note.color.color)
+            NoteLinesView(lines: note.lines, size: size, tint: note.color.color) { line in
+                URL(string: "glassnotes://toggle?slot=\(entry.slot)&line=\(line)")!
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .clipped()
             if family != .systemSmall, data.notes.count > 1 {
